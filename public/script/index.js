@@ -1,52 +1,6 @@
-const camLoc = [-10, 10, -10];
-
-var drag;
-
-var mouseStartX;
-var mouseCurrX;
-var mouseDeltaX;
-
-var theta = 0.0;
-
-const dragFac = 500;
-
-var world;
-
-const amp = 0.4;
-
-function fitCanv() {
-	window.canv.width = window.innerWidth;
-	window.canv.height = window.innerHeight;
-}
-
-document.addEventListener("mousedown", function(e) {
-	drag = true;
-
-	mouseStartX = e.clientX;
-});
-
-document.addEventListener("mouseup", function() {
-	drag = false;
-
-	theta += mouseDeltaX / dragFac;
-});
-
-document.addEventListener("mousemove", function(e) {
-	if (drag) {
-		mouseCurrX = e.clientX;
-
-		mouseDeltaX = mouseCurrX - mouseStartX;
-
-		mat4.identity(world);
-		mat4.rotate(world, world, theta + (mouseDeltaX / dragFac), [0, 1, 0]);
-	}
-});
-
 document.addEventListener("DOMContentLoaded", async function() {
 	/* Context */
 	window.canv = document.getElementById("disp");
-
-	fitCanv();
 
 	window.gl = window.canv.getContext("webgl2");
 
@@ -59,64 +13,47 @@ document.addEventListener("DOMContentLoaded", async function() {
 		alert("Your browser does not support WebGL");
 	}
 
-	gl.enable(gl.DEPTH_TEST);
+	gl.clearColor(0, 0, 0, 1);
 
-	gl.clearColor(1, 1, 1, 1);
+	const vao = gl.createVertexArray();
+	gl.bindVertexArray(vao);
 
-	gl.cullFace(gl.BACK);
+	const vbo = gl.createBuffer();
+	gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
 
-	world = mat4.create();
-	mat4.identity(world);
-	mat4.rotate(world, world, 0, [0, 1, 0]);
+	const pt = [
+		0.0, -1.0,
+		-1.0, 1.0,
+		1.0, 1.0
+	];
 
-	let buoy = new Obj("buoy", "obj", "buoy");
+	// Program
+	const prog = new Prog("scr", "solid");
 
-	let plane = new Obj("plane", "wave", "solid");
+	// Attributes
+	prog.use();
 
-	plane.prog.use();
+	gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+	let attrPos = gl.getAttribLocation(prog.id, "pos");
+	gl.vertexAttribPointer(attrPos, 2, gl.FLOAT, gl.FALSE, 2 * Float32Array.BYTES_PER_ELEMENT, 0);
+	gl.enableVertexAttribArray(attrPos);
 
-	let uniT = gl.getUniformLocation(plane.prog.id, "t");
+	gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pt), gl.STATIC_DRAW);
 
-	let uniAmp = gl.getUniformLocation(plane.prog.id, "amp");
+	prog.unUse();
 
-	gl.uniform1f(uniAmp, amp);
-
-	let uniWorld = gl.getUniformLocation(plane.prog.id, "world");
-
-	plane.prog.unUse();
-
-	buoy.prog.use();
-
-	let uniWorldBuoy = gl.getUniformLocation(buoy.prog.id, "world");
-
-	buoy.prog.unUse();
-
-	let t = 0;
 	function draw() {
-		mat4.identity(buoy.model);
-		mat4.translate(buoy.model, buoy.model, [0, Math.sin(t / 100) * amp, 0]);
+		gl.clear(gl.COLOR_BUFFER_BIT);
 
-		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+		gl.bindVertexArray(vao);
+		prog.use();
 
-		plane.prog.use();
+		gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-		gl.uniform1i(uniT, t);
-		gl.uniformMatrix4fv(uniWorld, gl.FALSE, world);
-
-		plane.prog.unUse();
-
-		buoy.prog.use();
-
-		gl.uniformMatrix4fv(uniWorldBuoy, gl.FALSE, world);
-
-		buoy.prog.unUse();
-
-		plane.draw();
-		buoy.draw();
+		prog.unUse();
+		gl.bindVertexArray(null);
 
 		requestAnimationFrame(draw);
-
-		t++;
 	}
 	requestAnimationFrame(draw);
 });
